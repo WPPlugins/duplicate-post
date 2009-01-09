@@ -3,7 +3,7 @@
 Plugin Name: Duplicate Post
 Plugin URI: http://www.lopo.it/duplicate-post.tar.gz
 Description: Create a copy of a post.
-Version: 0.4
+Version: 0.5
 Author: Enrico Battocchi
 Author URI: http://www.lopo.it
 */
@@ -26,7 +26,7 @@ Author URI: http://www.lopo.it
 */
 
 // Version of the plugin
-define('DUPLICATE_POST_CURRENT_VERSION', '0.3' );
+define('DUPLICATE_POST_CURRENT_VERSION', '0.5' );
 define('DUPLICATE_POST_COLUMN', 'control_duplicate_post');
 define('DUPLICATE_POST_VIEW_USER_LEVEL_OPTION', 'duplicate_post_view_user_level');
 define('DUPLICATE_POST_CREATE_USER_LEVEL_OPTION', 'duplicate_post_create_user_level');
@@ -398,10 +398,12 @@ function duplicate_post_copy_post_meta_info($id, $new_id) {
 		for ($i=0; $i<count($post_meta_infos); $i++) {
 			$meta_info = $post_meta_infos[$i];
 			
+			$meta_value = addslashes($meta_info->meta_value);
+
 			if ($i<count($post_meta_infos)-1) {
-				$sql_query .= "SELECT $new_id, '$meta_info->meta_key', '$meta_info->meta_value' UNION ALL ";
+				$sql_query .= "SELECT $new_id, '$meta_info->meta_key', '$meta_value' UNION ALL ";
 			} else {
-				$sql_query .= "SELECT $new_id, '$meta_info->meta_key', '$meta_info->meta_value'";
+				$sql_query .= "SELECT $new_id, '$meta_info->meta_key', '$meta_value'";
 			}
 		}
 	
