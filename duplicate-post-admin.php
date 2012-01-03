@@ -5,9 +5,6 @@ return;
 
 require_once (dirname(__FILE__).'/duplicate-post-options.php');
 
-// Version of the plugin
-define('DUPLICATE_POST_CURRENT_VERSION', '2.0.2' );
-
 /**
  * Wrapper for the option 'duplicate_post_version'
  */
@@ -37,11 +34,32 @@ function duplicate_post_plugin_activation() {
 		delete_option('duplicate_post_admin_user_level');
 		delete_option('duplicate_post_create_user_level');
 		delete_option('duplicate_post_view_user_level');
-		// Add all options, nothing already installed
-		add_option(
-		'duplicate_post_copy_user_level',
-			'5',
-			'Default user level to copy posts' );
+	
+		/*
+		 * Convert old userlevel option to new capability scheme
+		 */
+		
+		// Get old duplicate_post_copy_user_level option
+		$min_user_level = get_option('duplicate_post_copy_user_level');
+		
+		// Get default roles
+		$default_roles = array(
+			1 => 'contributor',
+			2 => 'author',
+			3 => 'editor',
+			8 => 'administrator',
+		);
+			
+		// Cycle all roles and assign capability if its level >= duplicate_post_copy_user_level
+		foreach ($default_roles as $level => $name){
+			$role = get_role($name);
+			if ($role && $min_user_level <= $level)
+			$role->add_cap( 'copy_posts' );
+		}
+		
+		// delete old option
+		delete_option('duplicate_post_copy_user_level');
+		
 		add_option(
 		'duplicate_post_copyexcerpt',
 			'1',
@@ -57,16 +75,15 @@ function duplicate_post_plugin_activation() {
 	}
 	// Update version number
 	update_option( 'duplicate_post_version', duplicate_post_get_current_version() );
-	
+
 	// enable notice
 	update_option('dp_notice', 1);
 }
 
 
 function dp_admin_notice(){
-    echo '<div class="updated">
-       <p>'.sprintf(__('<strong>Duplicate Post</strong> now has two different ways to work: you can clone immediately or you can copy to a new draft to edit.<br/>
-       Learn more on the <a href="%s">plugin page</a>.', DUPLICATE_POST_I18N_DOMAIN), "http://wordpress.org/extend/plugins/duplicate-post/").'</p>
+	echo '<div class="updated">
+       <p>'.sprintf(__('<strong>Duplicate Post</strong> now has two different ways to work: you can clone immediately or you can copy to a new draft to edit.<br/>Learn more on the <a href="%s">plugin page</a>.', DUPLICATE_POST_I18N_DOMAIN), "http://wordpress.org/extend/plugins/duplicate-post/").'</p>
     </div>';
 	update_option('dp_notice', 0);
 }
@@ -81,15 +98,12 @@ add_filter('page_row_actions', 'duplicate_post_make_duplicate_link_row',10,2);
  */
 function duplicate_post_make_duplicate_link_row($actions, $post) {
 	if (duplicate_post_is_current_user_allowed_to_copy()) {
-		$theUrl = admin_url('admin.php?action=duplicate_post_save_as_new_post&amp;post=' . $post->ID);
-		$theUrlDraft = admin_url('admin.php?action=duplicate_post_save_as_new_post_draft&amp;post=' . $post->ID);
-		$post_type_obj = get_post_type_object( $post->post_type );
-		$actions['duplicate'] = '<a href="'.$theUrl.'" title="'
+		$actions['clone'] = '<a href="'.duplicate_post_get_clone_post_link( $post->ID , 'display', false).'" title="'
 		. esc_attr(__("Clone this item", DUPLICATE_POST_I18N_DOMAIN))
-		. '" rel="permalink">' .  __('Clone', DUPLICATE_POST_I18N_DOMAIN) . '</a>';
-		$actions['edit_as_new_draft'] = '<a href="'.$theUrlDraft.'" title="'
+		. '">' .  __('Clone', DUPLICATE_POST_I18N_DOMAIN) . '</a>';
+		$actions['edit_as_new_draft'] = '<a href="'. duplicate_post_get_clone_post_link( $post->ID ) .'" title="'
 		. esc_attr(__('Copy to a new draft', DUPLICATE_POST_I18N_DOMAIN))
-		. '" rel="permalink">' .  __('New Draft', DUPLICATE_POST_I18N_DOMAIN) . '</a>';
+		. '">' .  __('New Draft', DUPLICATE_POST_I18N_DOMAIN) . '</a>';
 	}
 	return $actions;
 }
@@ -101,13 +115,10 @@ add_action( 'post_submitbox_start', 'duplicate_post_add_duplicate_post_button' )
 
 function duplicate_post_add_duplicate_post_button() {
 	if ( isset( $_GET['post'] ) && duplicate_post_is_current_user_allowed_to_copy()) {
-		$act = "admin.php?action=duplicate_post_save_as_new_post_draft";
-		global $post;
-		$notifyUrl = $act."&post=" . $_GET['post'];
 		?>
 <div id="duplicate-action">
 	<a class="submitduplicate duplication"
-		href="<?php echo admin_url($notifyUrl); ?>"><?php _e('Copy to a new draft', DUPLICATE_POST_I18N_DOMAIN); ?>
+		href="<?php echo duplicate_post_get_clone_post_link( $_GET['post'] ) ?>"><?php _e('Copy to a new draft', DUPLICATE_POST_I18N_DOMAIN); ?>
 	</a>
 </div>
 		<?php
@@ -129,7 +140,7 @@ function duplicate_post_save_as_new_post_draft(){
 }
 
 /*
- * This function calls the creation of a new copy of the selected post (preserving the original publish status)
+ * This function calls the creation of a new copy of the selected post (by default preserving the original publish status)
  * then redirects to the post list
  */
 function duplicate_post_save_as_new_post($status = ''){
@@ -139,7 +150,7 @@ function duplicate_post_save_as_new_post($status = ''){
 
 	// Get the original post
 	$id = (isset($_GET['post']) ? $_GET['post'] : $_POST['post']);
-	$post = duplicate_post_get_post($id);
+	$post = get_post($id);
 
 	// Copy the post and insert it
 	if (isset($post) && $post!=null) {
@@ -178,104 +189,85 @@ function duplicate_post_get_current_user() {
 }
 
 /**
- * Get a post from the database
- */
-function duplicate_post_get_post($id) {
-	global $wpdb;
-	$post = $wpdb->get_results("SELECT * FROM $wpdb->posts WHERE ID=$id");
-	if ($post[0]->post_type == "revision"){
-		$id = $post[0]->post_parent;
-		$post = $wpdb->get_results("SELECT * FROM $wpdb->posts WHERE ID=$id");
-	}
-	return $post[0];
-}
-
-/**
  * Copy the taxonomies of a post to another post
  */
-function duplicate_post_copy_post_taxonomies($id, $new_id, $post_type) {
+function duplicate_post_copy_post_taxonomies($new_id, $post) {
 	global $wpdb;
 	if (isset($wpdb->terms)) {
-		$taxonomies = get_object_taxonomies($post_type); //array("category", "post_tag");
+		// Clear default category (added by wp_insert_post)
+		wp_set_object_terms( $new_id, NULL, 'category' );
+
+		$post_taxonomies = get_object_taxonomies($post->post_type);
 		$taxonomies_blacklist = get_option('duplicate_post_taxonomies_blacklist');
 		if ($taxonomies_blacklist == "") $taxonomies_blacklist = array();
+		$taxonomies = array_diff($post_taxonomies, $taxonomies_blacklist);
 		foreach ($taxonomies as $taxonomy) {
-			if(!empty($taxonomies_blacklist) && in_array($taxonomy,$taxonomies_blacklist)) continue;
-			$post_terms = wp_get_object_terms($id, $taxonomy);
+			$post_terms = wp_get_object_terms($post->ID, $taxonomy, array( 'orderby' => 'term_order' ));
+			$terms = array();
 			for ($i=0; $i<count($post_terms); $i++) {
-				wp_set_object_terms($new_id, $post_terms[$i]->slug, $taxonomy, true);
+				$terms[] = $post_terms[$i]->slug;
 			}
+			wp_set_object_terms($new_id, $terms, $taxonomy);
 		}
 	}
 }
+
+// Using our action hooks to copy taxonomies
+add_action('dp_duplicate_post', 'duplicate_post_copy_post_taxonomies', 10, 2);
+add_action('dp_duplicate_page', 'duplicate_post_copy_post_taxonomies', 10, 2);
 
 /**
  * Copy the meta information of a post to another post
  */
-function duplicate_post_copy_post_meta_info($id, $new_id) {
-	global $wpdb;
-	$post_meta_infos = $wpdb->get_results("SELECT meta_key, meta_value FROM $wpdb->postmeta WHERE post_id=$id");
+function duplicate_post_copy_post_meta_info($new_id, $post) {
+	$post_meta_keys = get_post_custom_keys($post->ID);
+	$meta_blacklist = explode(",",get_option('duplicate_post_blacklist'));
+	if ($meta_blacklist == "") $meta_blacklist = array();
+	$meta_keys = array_diff($post_meta_keys, $meta_blacklist);
 
-	if (count($post_meta_infos)!=0) {
-		$sql_query = "INSERT INTO $wpdb->postmeta (post_id, meta_key, meta_value) ";
-		$meta_no_copy = explode(",",get_option('duplicate_post_blacklist'));
-		foreach ($post_meta_infos as $meta_info) {
-			$meta_key = $meta_info->meta_key;
-			$meta_value = addslashes($meta_info->meta_value);
-			if (!in_array($meta_key,$meta_no_copy)) {
-				$sql_query_sel[]= "SELECT $new_id, '$meta_key', '$meta_value'";
-			}
+	foreach ($meta_keys as $meta_key) {
+		$meta_values = get_post_custom_values($meta_key, $post->ID);
+		foreach ($meta_values as $meta_value) {
+			add_post_meta($new_id, $meta_key, $meta_value);
 		}
-		$sql_query.= implode(" UNION ALL ", $sql_query_sel);
-		$wpdb->query($sql_query);
 	}
 }
+
+// Using our action hooks to copy meta fields
+add_action('dp_duplicate_post', 'duplicate_post_copy_post_meta_info', 10, 2);
+add_action('dp_duplicate_page', 'duplicate_post_copy_post_meta_info', 10, 2);
 
 /**
  * Create a duplicate from a post
  */
 function duplicate_post_create_duplicate($post, $status = '') {
 	global $wpdb;
-	//$new_post_type = 'post';
-	$new_post_author = duplicate_post_get_current_user();
-	$new_post_date = (get_option('duplicate_post_copydate') == 1)?  $post->post_date : current_time('mysql');
-	$new_post_date_gmt = get_gmt_from_date($new_post_date);
 	$prefix = get_option('duplicate_post_title_prefix');
 	$suffix = get_option('duplicate_post_title_suffix');
 	if (!empty($prefix)) $prefix.= " ";
 	if (!empty($prefix)) $suffix = " ".$suffix;
-
-	$new_post_type 	= $post->post_type;
-	$post_content    = str_replace("'", "''", $post->post_content);
-	$post_content_filtered = str_replace("'", "''", $post->post_content_filtered);
-	if (get_option('duplicate_post_copyexcerpt') == '1')
-	$post_excerpt = str_replace("'", "''", $post->post_excerpt);
-	else
-	$post_excerpt = "";
-	$post_title      = $prefix.str_replace("'", "''", $post->post_title).$suffix;
 	if (get_option('duplicate_post_copystatus') == 0) $status = 'draft';
-	if (empty($status))
-	$new_post_status  = str_replace("'", "''", $post->post_status);
-	else
-	$new_post_status  = $status;
-	$post_name       = sanitize_title($post_title);
-	$comment_status  = str_replace("'", "''", $post->comment_status);
-	$ping_status     = str_replace("'", "''", $post->ping_status);
+	$new_post_author = duplicate_post_get_current_user();
 
-	// Insert the new template in the post table
-	$wpdb->query(
-			"INSERT INTO $wpdb->posts
-			(post_author, post_date, post_date_gmt, post_content, post_content_filtered, post_title, post_excerpt,  post_status, post_type, comment_status, ping_status, post_password, to_ping, pinged, post_modified, post_modified_gmt, post_parent, menu_order, post_mime_type)
-			VALUES
-			('$new_post_author->ID', '$new_post_date', '$new_post_date_gmt', '$post_content', '$post_content_filtered', '$post_title', '$post_excerpt', '$new_post_status', '$new_post_type', '$comment_status', '$ping_status', '$post->post_password', '$post->to_ping', '$post->pinged', '$new_post_date', '$new_post_date_gmt', '$post->post_parent', '$post->menu_order', '$post->post_mime_type')");
+	$new_post = array(
+	'menu_order' => $post->menu_order,
+	'comment_status' => $post->comment_status,
+	'ping_status' => $post->ping_status,
+	'pinged' => $post->pinged,
+	'post_author' => $new_post_author->ID,
+	'post_content' => $post->post_content,
+	'post_date' => $new_post_date = (get_option('duplicate_post_copydate') == 1) ? $post->post_date : current_time('mysql'),
+	'post_date_gmt' => get_gmt_from_date($new_post_date),
+	'post_excerpt' => (get_option('duplicate_post_copyexcerpt') == '1') ? $post->post_excerpt : "",
+	'post_parent' => $post->post_parent,
+	'post_password' => $post->post_password,
+	'post_status' => $new_post_status = (empty($status))? $post->post_status: $status,
+	'post_title' => $prefix.$post->post_title.$suffix,
+	'post_type' => $post->post_type,
+	'to_ping' => $post->to_ping 
+	);
 
-	$new_post_id = $wpdb->insert_id;
-
-	// Copy the taxonomies
-	duplicate_post_copy_post_taxonomies($post->ID, $new_post_id, $post->post_type);
-
-	// Copy the meta information
-	duplicate_post_copy_post_meta_info($post->ID, $new_post_id);
+	$new_post_id = wp_insert_post($new_post);
 
 	add_post_meta($new_post_id, '_dp_original', $post->ID);
 
@@ -287,8 +279,8 @@ function duplicate_post_create_duplicate($post, $status = '') {
 	do_action( 'dp_duplicate_post', $new_post_id, $post );
 
 	// If the copy gets immediately published, we have to set a proper slug.
-	if ($new_post_status == 'publish'){
-		$post_name = wp_unique_post_slug($post_name, $new_post_id, $new_post_status, $new_post_type, $post->post_parent);
+	if ($new_post_status == 'publish' || $new_post_status == 'future'){
+		$post_name = wp_unique_post_slug($post->post_name, $new_post_id, $new_post_status, $post->post_type, $post->post_parent);
 
 		$new_post = array();
 		$new_post['ID'] = $new_post_id;

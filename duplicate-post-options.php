@@ -15,7 +15,7 @@ function duplicate_post_register_settings() { // whitelist options
 	register_setting( 'duplicate_post_group', 'duplicate_post_taxonomies_blacklist');
 	register_setting( 'duplicate_post_group', 'duplicate_post_title_prefix');
 	register_setting( 'duplicate_post_group', 'duplicate_post_title_suffix');
-	register_setting( 'duplicate_post_group', 'duplicate_post_copy_user_level');
+	register_setting( 'duplicate_post_group', 'duplicate_post_roles');
 }
 
 
@@ -24,11 +24,42 @@ function duplicate_post_menu() {
 }
 
 function duplicate_post_options() {
+
+	if ( current_user_can( 'edit_users' ) && $_GET['settings-updated'] == true){
+		global $wp_roles;
+		$roles = $wp_roles->get_names();
+
+		$dp_roles = get_option('duplicate_post_roles');
+		if ( $dp_roles == "" ) $dp_roles = array();
+
+		foreach ($roles as $name => $display_name){
+			$role = get_role($name);
+
+			// role should have at least edit_posts capability
+			if ( !$role->has_cap('edit_posts') ) continue;
+
+			/* If the role doesn't have the capability and it was selected, add it. */
+			if ( !$role->has_cap( 'copy_posts' )  && in_array($name, $dp_roles) )
+			$role->add_cap( 'copy_posts' );
+
+			/* If the role has the capability and it wasn't selected, remove it. */
+			elseif ( $role->has_cap( 'copy_posts' ) && !in_array($name, $dp_roles) )
+			$role->remove_cap( 'copy_posts' );
+		}
+	}
+
 	?>
 <div class="wrap">
-	<h2>
-	<?php _e("Duplicate Post", DUPLICATE_POST_I18N_DOMAIN); ?>
+	<div id="icon-options-general" class="icon32"><br></div>
+	<h2 style="width: auto; float: left;">
+	<?php _e("Duplicate Post Options", DUPLICATE_POST_I18N_DOMAIN); ?>
 	</h2>
+
+	<div style="border: solid 1px #aaaaaa; background-color: #eeeeee; margin:9px 15px 4px 0; padding: 5px; text-align: center; font-weight: bold; float: left;">
+		<a href="http://lopo.it/duplicate-post-plugin"><?php _e('Visit plugin site'); ?></a> -
+		<a href="http://lopo.it/duplicate-post-plugin"><?php _e('Donate', DUPLICATE_POST_I18N_DOMAIN); ?></a> - 
+		<a href="http://lopo.it/duplicate-post-plugin"><?php _e('Translate', DUPLICATE_POST_I18N_DOMAIN); ?></a>
+	</div>
 
 	<form method="post" action="options.php">
 	<?php settings_fields('duplicate_post_group'); ?>
@@ -46,7 +77,8 @@ function duplicate_post_options() {
 			<tr valign="top">
 				<th scope="row"><?php _e("Copy post/page status", DUPLICATE_POST_I18N_DOMAIN); ?>
 				</th>
-				<td><input type="checkbox" name="duplicate_post_copystatus" value="1" <?php  if(get_option('duplicate_post_copystatus') == 1) echo 'checked="checked"'; ?>"/>
+				<td><input type="checkbox" name="duplicate_post_copystatus"
+					value="1" <?php  if(get_option('duplicate_post_copystatus') == 1) echo 'checked="checked"'; ?>"/>
 					<span class="description"><?php _e("Copy the original post status (draft, published, pending) when cloning from the post list.", DUPLICATE_POST_I18N_DOMAIN); ?>
 				</span>
 				</td>
@@ -107,26 +139,20 @@ function duplicate_post_options() {
 				</td>
 			</tr>
 			<tr valign="top">
-				<th scope="row"><?php _e("Minimum level to copy posts", DUPLICATE_POST_I18N_DOMAIN); ?>
+				<th scope="row"><?php _e("Roles allowed to copy", DUPLICATE_POST_I18N_DOMAIN); ?>
 				</th>
-				<td><select name="duplicate_post_copy_user_level">
-						<option value="8"
-						<?php if(get_option('duplicate_post_copy_user_level') == 8) echo 'selected="selected"'?>>
-							<?php echo _x("Administrator", "User role", "default")?>
-						</option>
-						<option value="5"
-						<?php if(get_option('duplicate_post_copy_user_level') == 5) echo 'selected="selected"'?>>
-							<?php echo _x("Editor", "User role", "default")?>
-						</option>
-						<option value="2"
-						<?php if(get_option('duplicate_post_copy_user_level') == 2) echo 'selected="selected"'?>>
-							<?php echo _x("Author", "User role", "default")?>
-						</option>
-						<option value="1"
-						<?php if(get_option('duplicate_post_copy_user_level') == 1) echo 'selected="selected"'?>>
-							<?php echo _x("Contributor", "User role", "default")?>
-						</option>
-				</select> <span class="description"><?php _e("Warning: users will be able to copy all posts, even those of higher level users", DUPLICATE_POST_I18N_DOMAIN); ?>
+				<td><div
+						style="height: 100px; width: 300px; padding: 5px; overflow: auto; border: 1px solid #ccc">
+						<?php	global $wp_roles;
+						$roles = $wp_roles->get_names();
+						foreach ($roles as $name => $display_name): $role = get_role($name);
+						if ( !$role->has_cap('edit_posts') ) continue; ?>
+						<label style="display: block;"> <input type="checkbox"
+							name="duplicate_post_roles[]" value="<?php echo $name ?>"
+							<?php if($role->has_cap('copy_posts')) echo 'checked="checked"'?> />
+							<?php echo _x($display_name, "User role", "default") ?> </label>
+							<?php endforeach; ?>
+					</div> <span class="description"><?php _e("Warning: users will be able to copy all posts, even those of other users", DUPLICATE_POST_I18N_DOMAIN); ?>
 				</span>
 				</td>
 			</tr>
@@ -140,6 +166,6 @@ function duplicate_post_options() {
 
 	</form>
 </div>
-							<?php
+<?php
 }
 ?>
