@@ -4,7 +4,7 @@ Donate link: http://lopo.it/duplicate-post-plugin/
 Tags: duplicate post, copy, clone
 Requires at least: 3.0
 Tested up to: 3.3.1
-Stable tag: 2.1.1
+Stable tag: 2.2
 
 Clone posts and pages.
 
@@ -18,7 +18,7 @@ This plugin allows to clone a post or page, or edit it as a new draft.
 
 3. On the post edit screen, you can click on 'Copy to a new draft' above "Cancel"/"Move to trash". 
 
-4. While viewing a post as a logged in user, you can click on 'Copy to a new draft' as a dropdown link under "Edi Post" in the admin bar.
+4. While viewing a post as a logged in user, you can click on 'Copy to a new draft' as a dropdown link under "Edit Post" in the admin bar.
 
 2, 3 and 4 will lead to the edit page for the new draft: change what you want, click on 'Publish' and you're done.
 
@@ -56,11 +56,11 @@ Use WordPress' Add New Plugin feature, searching "Duplicate Post", or download t
 
 = The plugin doesn't work, why? =
 
-First, check your version of WordPress: the plugin is not supposed to work on old versions anymore.
+First, check your version of WordPress: the plugin is not supposed to work on old versions anymore. Make sure also to upgrade to the last version of the plugin!
 
 Then try to deactivate and re-activate it, some user have reported that this fixes the problem.
 
-Pay also attention to the new "Roles allowed to copy" option: it should convert the former "user level" option to the new standard, but unknown problems may arise. Make sure that your role is enabled.
+Pay attention also to the new "Roles allowed to copy" option: it should convert the former "user level" option to the new standard, but unknown problems may arise. Make sure that your role is enabled.
 
 If not, maybe there is some kind of conflict with other plugins: feel free to write me and we'll try to discover a solution (it will be *really* helpful if you try to deactivate all your other plugins one by one to see which one conflicts with mine... But do it only if you know what you're doing, I will not be responsible of any problem you may experience).
 
@@ -79,6 +79,9 @@ There is an open ticket in WordPress Trac, as other plugin developers too are in
 5. The admin bar link. 
 
 == Upgrade Notice ==
+
+= 2.2 =
+VERY IMPORTANT UPGRADE to get rid of problems with complex custom fields, afflicting both 2.1.* releases.
 
 = 2.1.1 =
 Fix for upgrade problem 
@@ -102,6 +105,11 @@ Some users have experienced a fatal error when upgrading to v1.1: this may fix i
 New features and customization, WP 3.0 compatibility: you should upgrade if you want to copy Custom Posts with Custom Taxonomies.
 
 == Changelog ==
+
+= 2.2 =
+* Fix for problems when copying serialized meta fields
+* Fix for multiple _dp_original field
+* Removed deprecated parameter when adding options
 
 = 2.1.1 =
 * Can't rely on activation hook for upgrade, this caused problems with new options
