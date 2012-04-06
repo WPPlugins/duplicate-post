@@ -4,7 +4,7 @@ Donate link: http://lopo.it/duplicate-post-plugin/
 Tags: duplicate post, copy, clone
 Requires at least: 3.0
 Tested up to: 3.3.1
-Stable tag: 2.2
+Stable tag: 2.3
 
 Clone posts and pages.
 
@@ -29,8 +29,9 @@ There is also a **template tag**, so you can put it in your templates and clone 
 In the Options page under Settings it is now possible to choose what to copy:
 
 * the original post/page date
-* the original post/page status (draft, published, pending), when cloning from the posts list.
+* the original post/page status (draft, published, pending), when cloning from the posts list
 * the original post/page excerpt
+* the original post/page attachments (actual files won't be copied)
 * which taxonomies and custom fields
 
 You can also set a prefix (or a suffix) to place before (or after) the title of the cloned post/page, and the roles allowed to clone posts or pages.
@@ -60,7 +61,7 @@ First, check your version of WordPress: the plugin is not supposed to work on ol
 
 Then try to deactivate and re-activate it, some user have reported that this fixes the problem.
 
-Pay attention also to the new "Roles allowed to copy" option: it should convert the former "user level" option to the new standard, but unknown problems may arise. Make sure that your role is enabled.
+Pay also attention to the new "Roles allowed to copy" option: it should convert the former "user level" option to the new standard, but unknown problems may arise. Make sure that your role is enabled.
 
 If not, maybe there is some kind of conflict with other plugins: feel free to write me and we'll try to discover a solution (it will be *really* helpful if you try to deactivate all your other plugins one by one to see which one conflicts with mine... But do it only if you know what you're doing, I will not be responsible of any problem you may experience).
 
@@ -79,6 +80,9 @@ There is an open ticket in WordPress Trac, as other plugin developers too are in
 5. The admin bar link. 
 
 == Upgrade Notice ==
+
+= 2.3 =
+Fixes a bunch of bugs + copy attachments + choose where to show the links.
 
 = 2.2 =
 VERY IMPORTANT UPGRADE to get rid of problems with complex custom fields, afflicting both 2.1.* releases.
@@ -105,6 +109,12 @@ Some users have experienced a fatal error when upgrading to v1.1: this may fix i
 New features and customization, WP 3.0 compatibility: you should upgrade if you want to copy Custom Posts with Custom Taxonomies.
 
 == Changelog ==
+
+= 2.3 =
+* Added options to choose where to show the "Clone" links
+* Clone attachments (i.e. references in the DB, not physical files) 
+* Fix for untranslated user roles
+* Some other fixes (missing checks, PHP warnings and errors, etc.)
 
 = 2.2 =
 * Fix for problems when copying serialized meta fields
