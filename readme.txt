@@ -3,8 +3,8 @@ Contributors: lopo
 Donate link: http://lopo.it/duplicate-post-plugin/
 Tags: duplicate post, copy, clone
 Requires at least: 3.0
-Tested up to: 3.8.1
-Stable tag: 2.5
+Tested up to: 4.5
+Stable tag: 2.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,6 +60,10 @@ Use WordPress' Add New Plugin feature, searching "Duplicate Post", or download t
 
 == Frequently Asked Questions ==
 
+= How to stop copying featured images? =
+
+Add `_thumbnail_id` to "Do not copy these fields" in the Settings page.
+
 = The plugin doesn't work, why? =
 
 First, check your version of WordPress: the plugin is not supposed to work on old versions anymore. Make sure also to upgrade to the last version of the plugin!
@@ -86,7 +90,7 @@ There is an open ticket in WordPress Trac, as other plugin developers too are in
 
 == Upgrade Notice ==
 
-= 2.5 =
+= 2.6 =
 PHP 5.4 (Strict Standards) compatible + Fixed possible XSS and SQL injections + other bugs 
 
 = 2.4.1 =
@@ -124,7 +128,7 @@ New features and customization, WP 3.0 compatibility: you should upgrade if you 
 
 == Changelog ==
 
-= 2.5 =
+= 2.6 =
 * PHP 5.4 (Strict Standards) compatible
 * Fixed possible XSS and SQL injections
 * other bugs 
